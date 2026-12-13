@@ -7,13 +7,24 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CSV_PATH = os.path.join(BASE_DIR, "experiment_log.csv")
 
+# 是否默认开启机器人对手（设为 False 可切回纯双人手动模式）
+BOT_ENABLED = True
+
 # 保存当前异步回合状态（示例：重复社会困境 / 囚徒困境博弈）
 state = {
     "round": 1,
     "player1_choice": None,
     "player2_choice": None,
+    "last_p1_choice": None,
     "last_result": "Waiting for choices..."
 }
+
+
+def choose_bot_action(last_p1_choice):
+    """Tit-for-Tat（以牙还牙）策略：第 1 轮默认合作，之后模仿 P1 上一轮的选择。"""
+    if last_p1_choice is None:
+        return "Cooperate"
+    return last_p1_choice
 
 
 def settle_round(c1, c2):
@@ -77,9 +88,13 @@ class AsyncTurnHandler(BaseHTTPRequestHandler):
 
             player = data.get("player")
             choice = data.get("choice")
+            use_bot = data.get("use_bot", BOT_ENABLED)
 
             if player == "P1":
                 state["player1_choice"] = choice
+                # 若开启机器人且 P2 尚未手动提交，则由机器人自动作为 P2 决策
+                if use_bot and state["player2_choice"] is None:
+                    state["player2_choice"] = choose_bot_action(state["last_p1_choice"])
             elif player == "P2":
                 state["player2_choice"] = choice
 
@@ -99,6 +114,7 @@ class AsyncTurnHandler(BaseHTTPRequestHandler):
                     result_text=result_text
                 )
 
+                state["last_p1_choice"] = c1
                 state["last_result"] = result_text
                 state["round"] += 1
                 state["player1_choice"] = None
