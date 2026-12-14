@@ -1,0 +1,4 @@
+# Exclude Unity built-in shader files from GitHub language statistics
+*.shader linguist-vendored
+*.cginc linguist-vendored
+*.hlsl linguist-vendored
