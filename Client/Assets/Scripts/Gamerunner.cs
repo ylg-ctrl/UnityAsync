@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Text;
+using TMPro;
 using UnityEngine;
 using UnityEngine.Networking;
 
@@ -8,6 +9,7 @@ public class SubmitPayload
 {
     public string player;
     public string choice;
+    public bool use_bot;
 }
 
 [System.Serializable]
@@ -24,6 +26,9 @@ public class Gamerunner : MonoBehaviour
     private const string BaseUrl = "http://127.0.0.1:5000";
     private const float PollIntervalSeconds = 2.0f;
 
+    public TMP_Text statusText;
+    public bool useBot = true;
+
     private int lastLoggedRound = -1;
     private string lastLoggedResult = "";
     private string lastLoggedP1 = "";
@@ -31,6 +36,10 @@ public class Gamerunner : MonoBehaviour
 
     private void Start()
     {
+        if (statusText != null)
+        {
+            statusText.text = "Connecting to server...";
+        }
         StartCoroutine(PollStatusRoutine());
     }
 
@@ -58,7 +67,7 @@ public class Gamerunner : MonoBehaviour
 
     private IEnumerator PostChoice(string player, string choice)
     {
-        var payload = new SubmitPayload { player = player, choice = choice };
+        var payload = new SubmitPayload { player = player, choice = choice, use_bot = useBot };
         string json = JsonUtility.ToJson(payload);
         byte[] bodyRaw = Encoding.UTF8.GetBytes(json);
 
@@ -112,9 +121,9 @@ public class Gamerunner : MonoBehaviour
 
     private void LogStateIfChanged(TurnState state, string prefix)
     {
-        string p1 = state.player1_choice ?? "None";
-        string p2 = state.player2_choice ?? "None";
-        string result = state.last_result ?? "";
+        string p1 = string.IsNullOrEmpty(state.player1_choice) ? "None" : state.player1_choice;
+        string p2 = string.IsNullOrEmpty(state.player2_choice) ? "None" : state.player2_choice;
+        string result = string.IsNullOrEmpty(state.last_result) ? "Waiting..." : state.last_result;
 
         if (state.round != lastLoggedRound || result != lastLoggedResult || p1 != lastLoggedP1 || p2 != lastLoggedP2)
         {
@@ -122,7 +131,16 @@ public class Gamerunner : MonoBehaviour
             lastLoggedResult = result;
             lastLoggedP1 = p1;
             lastLoggedP2 = p2;
+
             Debug.Log($"[{prefix}] Round: {state.round} | P1: {p1} | P2: {p2} | Last: {result}");
+            UpdateStatusText(state.round, p1, p2, result);
         }
+    }
+
+    private void UpdateStatusText(int round, string p1, string p2, string result)
+    {
+        if (statusText == null) return;
+
+        statusText.text = $"Round: {round}\nP1: {p1} | P2: {p2}\nResult: {result}";
     }
 }
